@@ -1,0 +1,103 @@
+<resources>
+    <string name="app_name">Expresso</string>
+
+    <string name="tab_wallet">Wallet</string>
+    <string name="tab_plan">Plan trip</string>
+    <string name="tab_gate">Gate</string>
+    <string name="tab_settings">Settings</string>
+    <string name="back">Back</string>
+
+    <string name="type_bus">Bus</string>
+    <string name="type_metro">Metro</string>
+    <string name="type_train">Train</string>
+    <string name="kind_single">Single ride</string>
+    <string name="kind_day">Day pass</string>
+    <string name="kind_monthly">Monthly pass</string>
+
+    <string name="status_ready">READY</string>
+    <string name="status_active">ACTIVE</string>
+    <string name="status_used">USED</string>
+    <string name="status_expired">EXPIRED</string>
+
+    <string name="buy_pass">Buy pass</string>
+    <string name="wallet_empty_title">Your wallet is empty</string>
+    <string name="wallet_empty_body">Buy a bus, metro or train pass and it will show up here.</string>
+
+    <string name="pass_details">Pass details</string>
+    <string name="pass_not_found">This pass is no longer in your wallet.</string>
+    <string name="qr_description">QR code for pass %1$s</string>
+    <string name="label_price">Price</string>
+    <string name="label_purchased">Bought</string>
+    <string name="label_first_scan">First scan</string>
+    <string name="label_valid_until">Valid until</string>
+    <string name="not_used_yet">Not used yet</string>
+    <string name="valid_one_ride">One ride</string>
+    <string name="valid_after_first_scan">24 h after the first scan</string>
+    <string name="price_lek">%1$d L</string>
+
+    <string name="shop_title">Buy a pass</string>
+    <string name="shop_pass_kind">Pass type</string>
+    <string name="shop_choose_line">Line</string>
+    <string name="shop_line_fare">%1$s · %2$d L per ride</string>
+    <string name="shop_total">Total</string>
+    <string name="shop_pick_line">Pick a line</string>
+    <string name="shop_buy">Buy</string>
+
+    <string name="settings_wallet_section">Wallet</string>
+    <string name="export_wallet">Export wallet</string>
+    <string name="export_wallet_desc">Save all your passes to a file</string>
+    <string name="import_wallet">Import passes</string>
+    <string name="import_wallet_desc">Add passes from an Expresso wallet file</string>
+    <string name="remove_expired">Remove expired passes</string>
+    <string name="remove_expired_desc">Delete used single rides and expired passes</string>
+    <string name="demo_wallet">Load demo wallet</string>
+    <string name="demo_wallet_desc">Adds one pass of every status, for presenting</string>
+    <string name="demo_loaded">Added %1$d demo passes.</string>
+    <string name="export_done">Exported %1$d passes.</string>
+    <string name="export_failed">Could not write the file.</string>
+    <string name="import_done">Imported %1$d new passes.</string>
+    <string name="import_rejected">Import failed: %1$s</string>
+    <string name="removed_expired">Removed %1$d expired passes.</string>
+
+    <string name="gate_title">Gate simulator</string>
+    <string name="gate_choose_gate">Gate</string>
+    <string name="gate_line">%1$s · %2$s</string>
+    <string name="gate_change">Change</string>
+    <string name="gate_choose_pass">Pass to present</string>
+    <string name="gate_no_passes">Your wallet is empty. Buy a pass first.</string>
+    <string name="gate_tap">Hold phone to reader</string>
+    <string name="gate_reading">Reading pass…</string>
+    <string name="gate_pick_pass_hint">Pick a pass above, then hold your phone to the reader.</string>
+    <string name="gate_accepted">ACCEPTED</string>
+    <string name="gate_rejected">REJECTED</string>
+
+    <string name="trip_from">From</string>
+    <string name="trip_to">To</string>
+    <string name="trip_swap">Swap From and To</string>
+    <string name="trip_find">Find route</string>
+    <string name="trip_summary">~%1$d min · %2$d L</string>
+    <string name="trip_ride_stops">%1$s → %2$s</string>
+    <string name="trip_ride_detail">%1$s · %2$d min · %3$d L</string>
+    <plurals name="stop_count">
+        <item quantity="one">%d stop</item>
+        <item quantity="other">%d stops</item>
+    </plurals>
+    <string name="trip_walk">Walk %1$d m to %2$s · %3$d min</string>
+    <string name="trip_buy_leg">Buy…</string>
+    <string name="trip_buy_all">Buy %1$d single rides (%2$d L)</string>
+    <string name="trip_bought">Bought %1$d passes for %2$d L. They\'re in your wallet.</string>
+
+    <string name="taxi_title">Expresso couldn\'t find passes for this trip</string>
+    <string name="taxi_reason_no_route">No line connects these stops.</string>
+    <string name="taxi_reason_random">Our lines can\'t get you there right now.</string>
+    <string name="taxi_reason_forced">Taxi suggestion is switched on in Settings.</string>
+    <string name="taxi_offers_for">Official taxis from %1$s to %2$s:</string>
+    <string name="taxi_offer_detail">~%1$d L · ~%2$d min · %3$s km</string>
+    <string name="taxi_call">Call %1$s</string>
+
+    <string name="settings_trip_section">Trip planning</string>
+    <string name="taxi_chance">Random taxi suggestions</string>
+    <string name="taxi_chance_desc">%1$d%% of trip searches suggest a taxi instead of passes</string>
+    <string name="next_trip_taxi">Next trip search suggests a taxi</string>
+    <string name="next_trip_taxi_desc">Turns itself off after one search</string>
+</resources>
