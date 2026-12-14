@@ -19,22 +19,28 @@ To get some passes to test with, go to **Settings → Load demo wallet**. It add
 
 The project has two modules. All the classes we designed are in `core`, which is plain Kotlin with no Android code. `app` is only the user interface on top of it.
 
-```mermaid
-flowchart TB
-    subgraph app["app (Android, Jetpack Compose)"]
-        UI["Screens + ViewModels"]
-        AC["AppContainer"]
-    end
-    subgraph core["core (plain Kotlin)"]
-        M["model<br/>Pass, SingleRidePass, DayPass, MonthlyPass,<br/>TransportType, PassKind, ValidationResult"]
-        W["wallet<br/>Wallet, WalletStorage, WalletJson"]
-        S["shop<br/>PassShop, FareCalculator"]
-        G["gate<br/>Gate, GateCatalog"]
-        T["transit<br/>TransitNetwork, RoutePlanner, TripPlanner"]
-        X["taxi<br/>TaxiFallbackPolicy, TaxiCompany"]
-    end
-    AC --> core
-    UI --> AC
+```text
++---------------------------------------------------+
+|  app   (Android, Jetpack Compose)                 |
+|                                                   |
+|    Screens --> ViewModels --> AppContainer        |
++-------------------------+-------------------------+
+                          |
+                          | uses
+                          v
++---------------------------------------------------+
+|  core  (plain Kotlin, no Android)                 |
+|                                                   |
+|    model     Pass, SingleRidePass, DayPass,       |
+|              MonthlyPass, TransportType,          |
+|              PassKind, ValidationResult           |
+|    wallet    Wallet, WalletStorage, WalletJson    |
+|    shop      PassShop, FareCalculator             |
+|    gate      Gate, GateCatalog                    |
+|    transit   TransitNetwork, RoutePlanner,        |
+|              TripPlanner, Route, Line, Station    |
+|    taxi      TaxiFallbackPolicy, TaxiCompany      |
++---------------------------------------------------+
 ```
 
 We split it this way so the classes can be read and explained without knowing anything about Android, and so the UI could be swapped out (for example for a console menu) without touching the logic.
@@ -58,68 +64,40 @@ tools/osm/    the script that turned OpenStreetMap data into app/src/main/assets
 
 This is the main part of the project.
 
-```mermaid
-classDiagram
-    class Pass {
-        <<abstract>>
-        +code: String
-        +lineId: String
-        +lineName: String
-        +transportType: TransportType
-        +priceLek: Int
-        +purchasedAt: LocalDateTime
-        +firstScanAt: LocalDateTime?
-        +kind: PassKind
-        +validate(now) ValidationResult*
-        +validUntil() LocalDateTime?*
-        +onScanned(now)
-        +isExpired(now) Boolean
-    }
-    class SingleRidePass {
-        +validate(now) ValidationResult
-        +validUntil() LocalDateTime?
-    }
-    class DayPass {
-        +VALID_HOURS = 24
-        +validate(now) ValidationResult
-        +validUntil() LocalDateTime?
-    }
-    class MonthlyPass {
-        +validate(now) ValidationResult
-        +validUntil() LocalDateTime
-    }
-    class ValidationResult {
-        <<sealed>>
-        +message: String
-        +isAccepted: Boolean
-    }
-    class Accepted
-    class Rejected
-    class TransportType {
-        <<enumeration>>
-        BUS
-        METRO
-        TRAIN
-        +displayName
-        +baseFareLek
-        +letter
-    }
-    class PassKind {
-        <<enumeration>>
-        SINGLE_RIDE
-        DAY
-        MONTHLY
-        +priceMultiplier
-    }
+```text
+                  +----------------------------------+
+                  |   Pass   <<abstract, sealed>>    |
+                  +----------------------------------+
+                  |  code           "EXP-B-7K3Q"     |
+                  |  lineId, lineName                |
+                  |  transportType  TransportType    |
+                  |  kind           PassKind         |
+                  |  priceLek                        |
+                  |  purchasedAt                     |
+                  |  firstScanAt    null = unused    |
+                  +----------------------------------+
+                  |  validate(now)      <<abstract>> |
+                  |  validUntil()       <<abstract>> |
+                  |  onScanned(now)                  |
+                  |  isExpired(now)                  |
+                  +----------------+-----------------+
+                                   ^
+                                   | extends
+          +------------------------+------------------------+
+          |                        |                        |
++---------+---------+    +---------+---------+    +---------+---------+
+|  SingleRidePass   |    |      DayPass      |    |    MonthlyPass    |
++-------------------+    +-------------------+    +-------------------+
+| valid until it is |    | valid for 24 h    |    | valid until the   |
+| scanned once      |    | from first scan   |    | end of the month  |
++-------------------+    +-------------------+    +-------------------+
 
-    Pass <|-- SingleRidePass
-    Pass <|-- DayPass
-    Pass <|-- MonthlyPass
-    ValidationResult <|-- Accepted
-    ValidationResult <|-- Rejected
-    Pass --> TransportType
-    Pass --> PassKind
-    Pass ..> ValidationResult : returns
+
+validate(now) returns            TransportType <<enum>>      PassKind <<enum>>
+
+  ValidationResult <<sealed>>      BUS     40 L   'B'          SINGLE_RIDE   x1
+   |-- Accepted(message)           METRO   50 L   'M'          DAY           x4
+   +-- Rejected(message)           TRAIN  150 L   'T'          MONTHLY       x60
 ```
 
 `Pass` is an abstract class (a `sealed` one, which is abstract and also lists all its subclasses, so the JSON library knows every type when it loads the wallet). It holds what every pass has in common: a code, a line, a price and the times it was bought and first scanned.
@@ -140,65 +118,31 @@ Each subclass answers `validate(now)` in its own way:
 
 ## How the classes connect
 
-```mermaid
-classDiagram
-    direction LR
-    class Wallet {
-        -passes: MutableList~Pass~
-        +all: List~Pass~
-        +find(code) Pass?
-        +add(pass)
-        +recordScan(pass, now)
-        +removeExpired(now) Int
-        +exportTo(output)
-        +importFrom(input) Int
-    }
-    class WalletStorage {
-        <<interface>>
-        +load() List~Pass~
-        +save(passes)
-    }
-    class JsonFileWalletStorage
-    class InMemoryWalletStorage
-    class WalletJson {
-        <<object>>
-        +encode(passes) String
-        +decode(text) List~Pass~
-    }
-    class WalletImportException
-    class PassShop {
-        +quote(line, kind) Int
-        +buy(line, kind, now) Pass
-    }
-    class FareCalculator {
-        <<open>>
-        +priceOf(line, kind) Int
-    }
-    class Gate {
-        +id
-        +stationName
-        +line: Line
-        +scan(code, now) ValidationResult
-    }
-    class GateCatalog {
-        <<interface>>
-        +all() List~Gate~
-    }
-    class NetworkGateCatalog
-
-    Wallet "1" o-- "*" Pass : holds
-    Wallet --> WalletStorage : saves through
-    WalletStorage <|.. JsonFileWalletStorage
-    WalletStorage <|.. InMemoryWalletStorage
-    Wallet ..> WalletJson : export / import
-    WalletJson ..> WalletImportException : throws
-    PassShop --> Wallet : adds to
-    PassShop --> FareCalculator : asks price
-    PassShop ..> Pass : creates
-    Gate --> Wallet : finds pass in
-    Gate ..> Pass : calls validate()
-    GateCatalog <|.. NetworkGateCatalog
-    NetworkGateCatalog --> Gate : creates one per line
+```text
+                    +----------------------+     priceOf()     +------------------+
+                    |       PassShop       | ----------------> |  FareCalculator  |
+                    +----------------------+                   |     <<open>>     |
+                       |               |                       +------------------+
+     +-----------------+               | add(pass)
+     |  creates                        |
+     v                                 v
+ +------+    holds   +----------------------+   load() / save()   +-----------------+
+ | Pass | <--------- |        Wallet        | ------------------> |  WalletStorage  |
+ +------+    0..*    |  - passes (private)  |                     |  <<interface>>  |
+     ^               +----------------------+                     +-----------------+
+     |                   ^            ^                              ^           ^
+     |       find(code)  |            |  recordScan(pass)            |           |
+     |                   |            |                        JsonFile      InMemory
+     |               +----------------------+                  WalletStorage WalletStorage
+     +-------------- |         Gate         |
+      validate(now)  |   scan(code, now)    |
+                     +----------------------+
+                                ^
+                                | creates one per line
+                     +----------------------+
+                     |     GateCatalog      |
+                     |    <<interface>>     |
+                     +----------------------+
 ```
 
 **Wallet** owns the list of passes. The list is `private`, and `all` only hands out a copy, so no other class can add or remove passes behind the wallet's back. Every change goes through a wallet method, and every method saves afterwards. Export writes the passes as JSON. Import reads a file and adds the passes that aren't already in the wallet. If the file is broken, not JSON, from another app or has invalid passes, `WalletJson.decode` throws `WalletImportException`, the wallet stays unchanged, and the app shows the error instead of crashing.
@@ -209,119 +153,77 @@ classDiagram
 
 **Gate** is a gate for one line. `scan(code)` runs its checks in this order:
 
-```mermaid
-flowchart LR
-    A[scan code] --> B{pass found<br/>in wallet?}
-    B -- no --> R1[Rejected:<br/>unknown code]
-    B -- yes --> C{same transport<br/>type as gate?}
-    C -- no --> R2[Rejected:<br/>wrong type]
-    C -- yes --> D{same line<br/>as gate?}
-    D -- no --> R3[Rejected:<br/>wrong line]
-    D -- yes --> E["pass.validate(now)"]
-    E -- Accepted --> F[wallet.recordScan]
-    E -- Rejected --> R4[Rejected:<br/>reason from the pass]
+```text
+scan(code)
+    |
+    v
+pass found in wallet?  ---- no ----->  Rejected: unknown code
+    | yes
+    v
+same transport type?   ---- no ----->  Rejected: wrong type ("This is a train gate...")
+    | yes
+    v
+same line as gate?     ---- no ----->  Rejected: wrong line ("This pass is for L15A, not L8A")
+    | yes
+    v
+pass.validate(now)     -- Rejected ->  Rejected: the reason the pass gave
+    | Accepted
+    v
+wallet.recordScan(pass, now)  ----->  Accepted
 ```
 
 The gate never checks *what kind* of pass it has. It just calls `pass.validate(now)`, and the right subclass answers. Adding a new pass type (a week pass, for example) needs no change in `Gate`.
 
 ## Buying and scanning, step by step
 
-```mermaid
-sequenceDiagram
-    actor User
-    participant Shop as PassShop
-    participant Fare as FareCalculator
-    participant Wallet
-    participant Storage as WalletStorage
-    participant Gate
-    participant Pass as DayPass
+```text
+Buying a day pass for L15A
 
-    User->>Shop: buy(line L15A, DAY)
-    Shop->>Fare: priceOf(line, DAY)
-    Fare-->>Shop: 40 × 4 = 160 L
-    Shop->>Shop: new DayPass("EXP-B-7K3Q", ...)
-    Shop->>Wallet: add(pass)
-    Wallet->>Storage: save(passes)
+  User --> PassShop.buy(L15A, DAY)
+             |-- FareCalculator.priceOf(L15A, DAY)      40 L x 4 = 160 L
+             |-- new DayPass("EXP-B-7K3Q", ...)
+             +-- Wallet.add(pass)
+                   +-- WalletStorage.save(passes)
 
-    User->>Gate: scan("EXP-B-7K3Q")
-    Gate->>Wallet: find(code)
-    Wallet-->>Gate: the DayPass
-    Gate->>Pass: validate(now)
-    Pass-->>Gate: Accepted("Day pass activated...")
-    Gate->>Wallet: recordScan(pass, now)
-    Wallet->>Pass: onScanned(now) → firstScanAt = now
-    Wallet->>Storage: save(passes)
+Scanning it at the L15A gate
+
+  User --> Gate.scan("EXP-B-7K3Q")
+             |-- Wallet.find("EXP-B-7K3Q")              --> the DayPass
+             |-- pass.validate(now)                     --> Accepted("Day pass activated...")
+             +-- Wallet.recordScan(pass, now)
+                   |-- pass.onScanned(now)              firstScanAt = now, the 24 h start
+                   +-- WalletStorage.save(passes)
 ```
 
 ## Trip planning and the taxi fallback
 
-```mermaid
-classDiagram
-    direction LR
-    class TripPlanner {
-        +plan(from, to) RouteResult
-    }
-    class RouteResult {
-        <<sealed>>
-    }
-    class Found {
-        +route: Route
-    }
-    class TaxiSuggested {
-        +reason: TaxiReason
-        +offers: List~TaxiOffer~
-    }
-    class RoutePlanner {
-        +findRoute(from, to) Route?
-    }
-    class TransitNetwork {
-        +stations
-        +station(id)
-        +stationsOf(line)
-        +searchStations(query)
-    }
-    class LineCatalog {
-        <<interface>>
-        +all() List~Line~
-        +find(id) Line?
-    }
-    class Route {
-        +legs: List~RouteLeg~
-        +totalMinutes
-        +totalFareLek
-    }
-    class RouteLeg {
-        <<sealed>>
-    }
-    class Ride
-    class Walk
-    class TaxiFallbackPolicy {
-        <<interface>>
-        +taxiReason() TaxiReason?
-    }
-    class ForcedNextTripPolicy
-    class RandomChancePolicy
-    class CombinedTaxiPolicy
-    class TaxiCompany {
-        +offerFor(from, to) TaxiOffer
-    }
+```text
+                              +-----------------------+
+                              |      TripPlanner      |
+                              |    plan(from, to)     |
+                              +-----------------------+
+                 1. asks first   |        |        |   3. no route? ask for offers
+             +-------------------+        |        +-------------------+
+             v                            v                            v
++-------------------------+   +-----------------------+   +-----------------------+
+|   TaxiFallbackPolicy    |   |     RoutePlanner      |   |      TaxiCompany      |
+|      <<interface>>      |   |      (Dijkstra)       |   |   offerFor(from, to)  |
+|   taxiReason()          |   |   findRoute(from, to) |   +-----------------------+
++-------------------------+   +-----------------------+
+   ^         ^         ^       2. then asks  |
+   |         |         |                     | searches
+   |         |         |                     v
+ Forced   Random   Combined       +-----------------------+
+ NextTrip Chance   TaxiPolicy     |    TransitNetwork     |
+ Policy   Policy   (holds the     |  implements           |
+                   other two)     |  LineCatalog          |
+                                  +-----------------------+
 
-    TripPlanner --> TaxiFallbackPolicy : asks first
-    TripPlanner --> RoutePlanner : then asks
-    TripPlanner --> TaxiCompany : gets offers
-    TripPlanner ..> RouteResult : returns
-    RouteResult <|-- Found
-    RouteResult <|-- TaxiSuggested
-    RoutePlanner --> TransitNetwork : searches
-    LineCatalog <|.. TransitNetwork
-    RoutePlanner ..> Route : builds
-    Route o-- RouteLeg
-    RouteLeg <|-- Ride
-    RouteLeg <|-- Walk
-    TaxiFallbackPolicy <|.. ForcedNextTripPolicy
-    TaxiFallbackPolicy <|.. RandomChancePolicy
-    TaxiFallbackPolicy <|.. CombinedTaxiPolicy
-    CombinedTaxiPolicy o-- TaxiFallbackPolicy : contains
+plan() returns RouteResult <<sealed>>
+  |-- Found(route)                      route = list of RouteLeg:
+  |                                       |-- Ride(line, stops, minutes)
+  |                                       +-- Walk(from, to, meters)
+  +-- TaxiSuggested(reason, offers)
 ```
 
 **TransitNetwork** holds every station and line, loaded from `tirana_network.json`. That file has 182 stations and 16 lines: 12 bus lines from OpenStreetMap, plus an airport express bus, two metro lines and the Tiranë – Rinas – Durrës train, which we added by hand. It also implements `LineCatalog`, the interface the shop uses to get the list of lines it can sell.
@@ -360,19 +262,16 @@ classDiagram
 
 ## The app layer
 
-```mermaid
-flowchart LR
-    AC[AppContainer] -->|creates| W[Wallet]
-    AC -->|creates| PS[PassShop]
-    AC -->|creates| GC[GateCatalog]
-    AC -->|creates| TP[TripPlanner]
-    AC -->|creates| WS[WalletStore]
-    WS -->|wraps| W
-    VM[ViewModels] --> WS
-    VM --> PS
-    VM --> GC
-    VM --> TP
-    SC[Screens] --> VM
+```text
++---------+     +------------+     +-------------+     +--------+
+| Screens | --> | ViewModels | --> | WalletStore | --> | Wallet |
++---------+     +------------+     +-------------+     +--------+
+                      |
+                      |----> PassShop
+                      |----> GateCatalog
+                      +----> TripPlanner
+
+AppContainer creates all of these once, when the app starts.
 ```
 
 - **AppContainer** builds everything once when the app starts. To swap an implementation, for example the storage, you change one line here.
